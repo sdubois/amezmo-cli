@@ -26,6 +26,10 @@ final class EnvironmentApi
      */
     public function update(string $instanceId, string $name, array $fields): array
     {
+        // The API silently ignores trusted_ssh_ips unless ssh_enabled is sent in the same request.
+        if (array_key_exists('trusted_ssh_ips', $fields) && !array_key_exists('ssh_enabled', $fields)) {
+            $fields['ssh_enabled'] = (bool) ($this->get($instanceId, $name)['ssh_enabled'] ?? false);
+        }
         return $this->client->formRequest('PATCH', '/instances/' . rawurlencode($instanceId) . '/environments/' . rawurlencode($name), $fields);
     }
 }

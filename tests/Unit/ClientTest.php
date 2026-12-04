@@ -82,6 +82,25 @@ final class ClientTest extends TestCase
         self::assertFalse($environment->update('42', 'staging', ['ssh_enabled' => false])['ssh_enabled']);
     }
 
+    public function testTrustedSshIpUpdateResendsCurrentSshEnabledValue(): void
+    {
+        $http = new MockHttpClient([
+            static function (string $method, string $url): MockResponse {
+                self::assertSame('GET', $method);
+                self::assertSame('https://example.test/v1/instances/42/environments/staging', $url);
+                return new MockResponse('{"id":5501,"ssh_enabled":true,"trusted_ssh_ips":["198.51.100.10"]}', ['http_code' => 200]);
+            },
+            static function (string $method, string $url, array $options): MockResponse {
+                self::assertSame('PATCH', $method);
+                self::assertSame('trusted_ssh_ips%5B0%5D=203.0.113.10&ssh_enabled=1', $options['body']);
+                return new MockResponse('{"id":5501,"ssh_enabled":true,"trusted_ssh_ips":["203.0.113.10"]}', ['http_code' => 200]);
+            },
+        ]);
+        $environment = new EnvironmentApi(new AmezmoClient('https://example.test/v1', 'test-key', 5, false, $http));
+        self::assertSame(['203.0.113.10'], $environment->update('42', 'staging', ['trusted_ssh_ips' => ['203.0.113.10']])['trusted_ssh_ips']);
+        self::assertSame(2, $http->getRequestsCount());
+    }
+
     public function testWorkerLifecycleActionsUseDocumentedEndpoints(): void
     {
         $http = new MockHttpClient(static function (string $method, string $url): MockResponse {
